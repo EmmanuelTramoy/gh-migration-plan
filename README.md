@@ -4,9 +4,9 @@ Gantt chart visualizing the GitHub migration from Ansys Enterprise to Synopsys E
 
 ## Live View
 
-**[View the Gantt chart on GitHub Pages](https://YOUR_USERNAME.github.io/gh-migration-plan/)**
+**[View the Gantt chart on GitHub Pages](https://EmmanuelTramoy.github.io/gh-migration-plan/)**
 
-> Replace `YOUR_USERNAME` with your GitHub username after enabling Pages.
+> Enable Pages in **Settings → Pages** (Source: branch `main`, root) to publish.
 
 ## Phases
 
