@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Synopsys/Ansys GitHub Migration – Gantt Chart</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #181b24;
+    --surface2: #1e2230;
+    --border: #2a2f3e;
+    --text: #e2e4ea;
+    --text-dim: #8b90a0;
+    --text-muted: #5c6178;
+    --accent: #7c6aef;
+    --phase1: #f59e0b;
+    --phase1b: #8b5cf6;
+    --phase2: #10b981;
+    --phase3: #3b82f6;
+    --phase4: #ef4444;
+    --today: #ef4444;
+    --milestone: #f472b6;
+    --done: #6b7280;
+    --active: #fbbf24;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  .header {
+    padding: 28px 36px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+
+  .header h1 {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    background: linear-gradient(135deg, #e2e4ea 0%, #8b90a0 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .header .subtitle {
+    font-size: 13px;
+    color: var(--text-dim);
+    margin-top: 4px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .controls {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .controls button {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    padding: 6px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+    transition: all 0.2s;
+  }
+
+  .controls button:hover {
+    background: var(--border);
+    color: var(--text);
+  }
+
+  .controls button.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+
+  .legend {
+    display: flex;
+    gap: 16px;
+    padding: 12px 36px;
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--text-dim);
+    font-weight: 500;
+  }
+
+  .legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+  }
+
+  .gantt-wrapper {
+    overflow-x: auto;
+    overflow-y: auto;
+    max-height: calc(100vh - 160px);
+    position: relative;
+  }
+
+  .gantt-container {
+    display: flex;
+    min-width: 100%;
+    position: relative;
+  }
+
+  .task-labels {
+    flex-shrink: 0;
+    width: 340px;
+    min-width: 340px;
+    background: var(--bg);
+    z-index: 10;
+    position: sticky;
+    left: 0;
+    border-right: 1px solid var(--border);
+  }
+
+  .task-labels .time-header-spacer {
+    height: 52px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding-left: 20px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  .task-label {
+    height: 38px;
+    display: flex;
+    align-items: center;
+    padding: 0 16px 0 20px;
+    font-size: 12px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: default;
+    transition: background 0.15s;
+  }
+
+  .task-label:hover {
+    background: var(--surface);
+  }
+
+  .task-label.section-header {
+    font-weight: 700;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    height: 42px;
+    border-top: 2px solid var(--border);
+    padding-top: 2px;
+  }
+
+  .task-label.section-header.phase1 { color: var(--phase1); }
+  .task-label.section-header.phase1b { color: var(--phase1b); }
+  .task-label.section-header.phase2 { color: var(--phase2); }
+  .task-label.section-header.phase3 { color: var(--phase3); }
+  .task-label.section-header.phase4 { color: var(--phase4); }
+
+  .task-label .status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    margin-right: 10px;
+    flex-shrink: 0;
+  }
+
+  .task-label .status-dot.done { background: var(--done); }
+  .task-label .status-dot.active { background: var(--active); animation: pulse 2s infinite; }
+  .task-label .status-dot.upcoming { background: var(--border); }
+  .task-label .status-dot.milestone { background: var(--milestone); }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  .chart-area {
+    flex: 1;
+    position: relative;
+  }
+
+  .time-header {
+    display: flex;
+    height: 52px;
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: var(--bg);
+  }
+
+  .time-header .month-block {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    border-right: 1px solid var(--border);
+    text-align: center;
+  }
+
+  .time-header .month-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .time-header .month-year {
+    font-size: 10px;
+    color: var(--text-muted);
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .chart-rows {
+    position: relative;
+  }
+
+  .chart-row {
+    height: 38px;
+    border-bottom: 1px solid var(--border);
+    position: relative;
+  }
+
+  .chart-row.section-header {
+    height: 42px;
+    border-top: 2px solid var(--border);
+    background: var(--surface);
+  }
+
+  .chart-row:hover {
+    background: rgba(124, 106, 239, 0.03);
+  }
+
+  .bar {
+    position: absolute;
+    top: 9px;
+    height: 20px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: filter 0.2s, transform 0.15s;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+  }
+
+  .bar:hover {
+    filter: brightness(1.25);
+    transform: scaleY(1.15);
+    z-index: 3;
+  }
+
+  .bar .bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    opacity: 0.35;
+  }
+
+  .bar.phase1 { background: rgba(245, 158, 11, 0.25); border: 1px solid rgba(245, 158, 11, 0.5); }
+  .bar.phase1b { background: rgba(139, 92, 246, 0.25); border: 1px solid rgba(139, 92, 246, 0.5); }
+  .bar.phase2 { background: rgba(16, 185, 129, 0.25); border: 1px solid rgba(16, 185, 129, 0.5); }
+  .bar.phase3 { background: rgba(59, 130, 246, 0.25); border: 1px solid rgba(59, 130, 246, 0.5); }
+  .bar.phase4 { background: rgba(239, 68, 68, 0.25); border: 1px solid rgba(239, 68, 68, 0.5); }
+
+  .bar.done { opacity: 0.5; }
+
+  .milestone-marker {
+    position: absolute;
+    top: 9px;
+    width: 18px;
+    height: 18px;
+    transform: rotate(45deg) translateX(-50%);
+    border-radius: 3px;
+    z-index: 3;
+    cursor: pointer;
+    transition: filter 0.2s, transform 0.15s;
+  }
+
+  .milestone-marker:hover {
+    filter: brightness(1.3);
+    transform: rotate(45deg) translateX(-50%) scale(1.2);
+  }
+
+  .milestone-marker.phase1 { background: var(--phase1); }
+  .milestone-marker.phase1b { background: var(--phase1b); }
+  .milestone-marker.phase2 { background: var(--phase2); }
+  .milestone-marker.phase3 { background: var(--phase3); }
+  .milestone-marker.phase4 { background: var(--phase4); }
+
+  .today-line {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: var(--today);
+    z-index: 4;
+    pointer-events: none;
+  }
+
+  .today-line::before {
+    content: 'TODAY';
+    position: absolute;
+    top: -48px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    color: var(--today);
+    font-family: 'JetBrains Mono', monospace;
+    white-space: nowrap;
+  }
+
+  .today-line::after {
+    content: '';
+    position: absolute;
+    top: -4px;
+    left: -4px;
+    width: 10px;
+    height: 10px;
+    background: var(--today);
+    border-radius: 50%;
+  }
+
+  .grid-line {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: var(--border);
+    opacity: 0.4;
+    pointer-events: none;
+  }
+
+  .tooltip {
+    position: fixed;
+    z-index: 100;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 16px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s;
+    max-width: 320px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+  }
+
+  .tooltip.visible { opacity: 1; }
+
+  .tooltip .tt-name {
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 6px;
+    color: var(--text);
+  }
+
+  .tooltip .tt-dates {
+    font-size: 11px;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text-dim);
+    margin-bottom: 4px;
+  }
+
+  .tooltip .tt-duration {
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .tooltip .tt-status {
+    font-size: 11px;
+    font-weight: 600;
+    margin-top: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .tooltip .tt-status.done { color: var(--done); }
+  .tooltip .tt-status.active { color: var(--active); }
+  .tooltip .tt-status.upcoming { color: var(--accent); }
+  .tooltip .tt-status.milestone { color: var(--milestone); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1>Synopsys / Ansys GitHub Migration</h1>
+    <div class="subtitle">Project Plan · Updated 2026-02-24</div>
+  </div>
+  <div class="controls">
+    <button data-zoom="0.6">Fit All</button>
+    <button data-zoom="1" class="active">Default</button>
+    <button data-zoom="1.6">Zoom In</button>
+    <button data-zoom="2.4">Detail</button>
+  </div>
+</div>
+
+<div class="legend">
+  <div class="legend-item"><div class="legend-dot" style="background:var(--phase1)"></div>Phase 1 – SSO & Identity</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--phase1b)"></div>Phase 1b – Migration Planning</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--phase2)"></div>Phase 2 – EMU Migration</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--phase3)"></div>Phase 3 – Cloud Migration</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--phase4)"></div>Decommission</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--milestone); border-radius:2px; transform:rotate(45deg)"></div>Milestone</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--today)"></div>Today</div>
+</div>
+
+<div class="gantt-wrapper" id="ganttWrapper">
+  <div class="gantt-container" id="ganttContainer">
+    <div class="task-labels" id="taskLabels"></div>
+    <div class="chart-area" id="chartArea">
+      <div class="time-header" id="timeHeader"></div>
+      <div class="chart-rows" id="chartRows"></div>
+    </div>
+  </div>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+const TODAY = new Date(2026, 1, 24); // Feb 24, 2026
+
+const PHASES = [
+  {
+    id: 'phase1', label: 'Phase 1 – SSO & Identity Migration', color: 'phase1',
+    tasks: [
+      { name: 'Inventory Ansys GitHub orgs & members', start: '2026-02-03', end: '2026-02-14', status: 'done' },
+      { name: 'Map Ansys Entra-ID users → Synopsys Okta-ID', start: '2026-02-10', end: '2026-02-21', status: 'done' },
+      { name: 'Provision Synopsys Okta-ID accounts', start: '2026-02-17', end: '2026-03-06', status: 'active' },
+      { name: 'Configure Okta SAML/OIDC SSO on GH orgs', start: '2026-03-02', end: '2026-03-13', status: 'upcoming' },
+      { name: 'Pilot SSO cutover (1–2 small orgs)', start: '2026-03-09', end: '2026-03-20', status: 'upcoming' },
+      { name: 'Communicate SSO change to all users', start: '2026-03-09', end: '2026-03-16', status: 'upcoming' },
+      { name: 'Full SSO cutover – disable Entra-ID', start: '2026-03-23', end: '2026-04-03', status: 'upcoming' },
+      { name: 'Validate SSO login & resolve access issues', start: '2026-04-03', end: '2026-04-17', status: 'upcoming' },
+      { name: 'Decommission Ansys Entra-ID for GitHub', start: '2026-04-17', end: '2026-04-17', status: 'milestone' },
+      { name: '⬥ DEADLINE – Full Okta conversion (April)', start: '2026-04-30', end: '2026-04-30', status: 'milestone' },
+    ]
+  },
+  {
+    id: 'phase1b', label: 'Phase 1b – Migration Planning & Prep', color: 'phase1b',
+    tasks: [
+      { name: 'Define org landing zone (EMU vs Cloud)', start: '2026-03-02', end: '2026-03-20', status: 'upcoming' },
+      { name: 'Resolve external access policy (GCP/AWS/Azure)', start: '2026-03-10', end: '2026-04-17', status: 'upcoming' },
+      { name: 'Define AI tooling policy (Copilot, agents)', start: '2026-03-10', end: '2026-04-10', status: 'upcoming' },
+      { name: 'Audit repo permissions, teams & collabs', start: '2026-03-16', end: '2026-04-10', status: 'upcoming' },
+      { name: 'Design team/permission mapping to targets', start: '2026-04-10', end: '2026-04-30', status: 'upcoming' },
+      { name: 'Build migration runbook & rollback procs', start: '2026-04-14', end: '2026-05-08', status: 'upcoming' },
+      { name: 'Set up Synopsys Enterprise Cloud org', start: '2026-04-01', end: '2026-04-18', status: 'upcoming' },
+      { name: 'Set up Synopsys EMU org', start: '2026-04-01', end: '2026-04-18', status: 'upcoming' },
+      { name: 'Stakeholder sign-off on migration plan', start: '2026-05-08', end: '2026-05-08', status: 'milestone' },
+    ]
+  },
+  {
+    id: 'phase2', label: 'Phase 2 – EMU Migration (Internal Orgs)', color: 'phase2',
+    tasks: [
+      { name: 'Identify orgs targeted for EMU', start: '2026-05-11', end: '2026-05-22', status: 'upcoming' },
+      { name: 'Pre-migration comms to affected teams', start: '2026-05-18', end: '2026-05-29', status: 'upcoming' },
+      { name: 'Pilot – 1 small internal org to EMU', start: '2026-06-01', end: '2026-06-20', status: 'upcoming' },
+      { name: 'Validate EMU pilot (CI/CD, SCIM, access)', start: '2026-06-20', end: '2026-07-03', status: 'upcoming' },
+      { name: 'Pilot retrospective & runbook refinement', start: '2026-07-03', end: '2026-07-10', status: 'upcoming' },
+      { name: 'Wave 1 – Batch of internal orgs → EMU', start: '2026-07-13', end: '2026-08-07', status: 'upcoming' },
+      { name: 'Wave 1 validation & issue resolution', start: '2026-08-07', end: '2026-08-21', status: 'upcoming' },
+      { name: 'Wave 2 – Remaining internal orgs → EMU', start: '2026-08-25', end: '2026-09-18', status: 'upcoming' },
+      { name: 'Wave 2 validation & issue resolution', start: '2026-09-18', end: '2026-10-02', status: 'upcoming' },
+      { name: 'Final EMU audit & cleanup', start: '2026-10-02', end: '2026-10-23', status: 'upcoming' },
+      { name: 'EMU Migration complete', start: '2026-10-31', end: '2026-10-31', status: 'milestone' },
+    ]
+  },
+  {
+    id: 'phase3', label: 'Phase 3 – Cloud Migration (External Collab)', color: 'phase3',
+    tasks: [
+      { name: 'Identify orgs requiring Cloud (ext. collabs)', start: '2026-05-11', end: '2026-05-22', status: 'upcoming' },
+      { name: 'Assess external collaborator requirements', start: '2026-05-22', end: '2026-06-12', status: 'upcoming' },
+      { name: 'Pre-migration comms (teams & externals)', start: '2026-06-08', end: '2026-06-19', status: 'upcoming' },
+      { name: 'Pilot – 1 Cloud org migration', start: '2026-06-22', end: '2026-07-10', status: 'upcoming' },
+      { name: 'Validate Cloud pilot (ext access, CI/CD)', start: '2026-07-10', end: '2026-07-24', status: 'upcoming' },
+      { name: 'Pilot retrospective & runbook refinement', start: '2026-07-24', end: '2026-07-31', status: 'upcoming' },
+      { name: 'Wave 1 – Batch of Cloud orgs', start: '2026-08-03', end: '2026-08-28', status: 'upcoming' },
+      { name: 'Wave 1 validation & issue resolution', start: '2026-08-28', end: '2026-09-11', status: 'upcoming' },
+      { name: 'Wave 2 – Remaining Cloud orgs', start: '2026-09-14', end: '2026-10-09', status: 'upcoming' },
+      { name: 'Wave 2 validation & issue resolution', start: '2026-10-09', end: '2026-10-23', status: 'upcoming' },
+      { name: 'Cloud Migration complete', start: '2026-10-31', end: '2026-10-31', status: 'milestone' },
+    ]
+  },
+  {
+    id: 'phase4', label: 'Decommission Ansys Tenant', color: 'phase4',
+    tasks: [
+      { name: 'Verify all orgs migrated – no orphaned repos', start: '2026-10-19', end: '2026-10-30', status: 'upcoming' },
+      { name: 'Final data export / archive Ansys tenant', start: '2026-10-26', end: '2026-11-06', status: 'upcoming' },
+      { name: 'Redirect / tombstone old org URLs', start: '2026-11-02', end: '2026-11-13', status: 'upcoming' },
+      { name: '⬥ Ansys tenant shutdown', start: '2026-11-13', end: '2026-11-13', status: 'milestone' },
+    ]
+  }
+];
+
+// Date range
+const CHART_START = new Date(2026, 0, 26); // Jan 26
+const CHART_END = new Date(2026, 11, 1);   // Dec 1
+
+let DAY_WIDTH = 4;
+const totalDays = Math.ceil((CHART_END - CHART_START) / (1000*60*60*24));
+
+function parseDate(s) {
+  const [y,m,d] = s.split('-').map(Number);
+  return new Date(y, m-1, d);
+}
+
+function dayOffset(date) {
+  return Math.round((date - CHART_START) / (1000*60*60*24));
+}
+
+function formatDate(d) {
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function diffDays(a, b) {
+  return Math.round((b - a) / (1000*60*60*24));
+}
+
+const tooltip = document.getElementById('tooltip');
+
+function showTooltip(e, task, phase) {
+  const start = parseDate(task.start);
+  const end = parseDate(task.end);
+  const dur = diffDays(start, end);
+  const isMilestone = task.status === 'milestone';
+
+  let statusLabel = task.status.charAt(0).toUpperCase() + task.status.slice(1);
+  if (!isMilestone && end < TODAY) statusLabel = 'Done';
+  else if (!isMilestone && start <= TODAY && end >= TODAY) statusLabel = 'In Progress';
+
+  tooltip.innerHTML = `
+    <div class="tt-name">${task.name}</div>
+    <div class="tt-dates">${isMilestone ? formatDate(start) : formatDate(start) + ' → ' + formatDate(end)}</div>
+    ${!isMilestone ? `<div class="tt-duration">${dur} day${dur !== 1 ? 's' : ''}</div>` : ''}
+    <div class="tt-status ${task.status}">${statusLabel}</div>
+  `;
+  tooltip.classList.add('visible');
+  positionTooltip(e);
+}
+
+function positionTooltip(e) {
+  const rect = tooltip.getBoundingClientRect();
+  let x = e.clientX + 14;
+  let y = e.clientY - 10;
+  if (x + rect.width > window.innerWidth - 10) x = e.clientX - rect.width - 14;
+  if (y + rect.height > window.innerHeight - 10) y = e.clientY - rect.height + 10;
+  tooltip.style.left = x + 'px';
+  tooltip.style.top = y + 'px';
+}
+
+function hideTooltip() {
+  tooltip.classList.remove('visible');
+}
+
+function render() {
+  const labelsEl = document.getElementById('taskLabels');
+  const headerEl = document.getElementById('timeHeader');
+  const rowsEl = document.getElementById('chartRows');
+  const chartArea = document.getElementById('chartArea');
+
+  labelsEl.innerHTML = '<div class="time-header-spacer">Tasks</div>';
+  headerEl.innerHTML = '';
+  rowsEl.innerHTML = '';
+
+  const chartWidth = totalDays * DAY_WIDTH;
+  chartArea.style.width = chartWidth + 'px';
+
+  // Time header – months
+  let d = new Date(CHART_START);
+  while (d < CHART_END) {
+    const monthStart = new Date(d.getFullYear(), d.getMonth(), 1);
+    const monthEnd = new Date(d.getFullYear(), d.getMonth() + 1, 0);
+    const visStart = d < CHART_START ? CHART_START : new Date(d);
+    const visEnd = monthEnd > CHART_END ? CHART_END : monthEnd;
+    const days = diffDays(visStart, visEnd) + 1;
+    const width = days * DAY_WIDTH;
+
+    const block = document.createElement('div');
+    block.className = 'month-block';
+    block.style.width = width + 'px';
+    block.style.minWidth = width + 'px';
+    block.innerHTML = `
+      <span class="month-name">${monthStart.toLocaleDateString('en-US', { month: 'short' })}</span>
+      <span class="month-year">${monthStart.getFullYear()}</span>
+    `;
+    headerEl.appendChild(block);
+
+    // Grid line
+    const line = document.createElement('div');
+    line.className = 'grid-line';
+    line.style.left = (dayOffset(visStart) * DAY_WIDTH) + 'px';
+    rowsEl.appendChild(line);
+
+    d = new Date(d.getFullYear(), d.getMonth() + 1, 1);
+  }
+
+  // Today line
+  const todayX = dayOffset(TODAY) * DAY_WIDTH;
+  const todayLine = document.createElement('div');
+  todayLine.className = 'today-line';
+  todayLine.style.left = todayX + 'px';
+  rowsEl.appendChild(todayLine);
+
+  // Phases & tasks
+  PHASES.forEach(phase => {
+    // Section header
+    const sectionLabel = document.createElement('div');
+    sectionLabel.className = `task-label section-header ${phase.color}`;
+    sectionLabel.textContent = phase.label;
+    labelsEl.appendChild(sectionLabel);
+
+    const sectionRow = document.createElement('div');
+    sectionRow.className = 'chart-row section-header';
+    rowsEl.appendChild(sectionRow);
+
+    phase.tasks.forEach(task => {
+      const start = parseDate(task.start);
+      const end = parseDate(task.end);
+      const isMilestone = task.status === 'milestone';
+
+      // Label
+      const label = document.createElement('div');
+      label.className = 'task-label';
+
+      const dot = document.createElement('span');
+      dot.className = `status-dot ${task.status}`;
+      label.appendChild(dot);
+
+      const text = document.createElement('span');
+      text.textContent = task.name;
+      text.style.overflow = 'hidden';
+      text.style.textOverflow = 'ellipsis';
+      text.title = task.name;
+      label.appendChild(text);
+      labelsEl.appendChild(label);
+
+      // Chart row
+      const row = document.createElement('div');
+      row.className = 'chart-row';
+
+      if (isMilestone) {
+        const marker = document.createElement('div');
+        marker.className = `milestone-marker ${phase.color}`;
+        marker.style.left = (dayOffset(start) * DAY_WIDTH) + 'px';
+        marker.addEventListener('mouseenter', e => showTooltip(e, task, phase));
+        marker.addEventListener('mousemove', positionTooltip);
+        marker.addEventListener('mouseleave', hideTooltip);
+        row.appendChild(marker);
+      } else {
+        const bar = document.createElement('div');
+        bar.className = `bar ${phase.color}`;
+        if (task.status === 'done') bar.classList.add('done');
+        const left = dayOffset(start) * DAY_WIDTH;
+        const width = Math.max((diffDays(start, end) + 1) * DAY_WIDTH, 6);
+        bar.style.left = left + 'px';
+        bar.style.width = width + 'px';
+        bar.addEventListener('mouseenter', e => showTooltip(e, task, phase));
+        bar.addEventListener('mousemove', positionTooltip);
+        bar.addEventListener('mouseleave', hideTooltip);
+        row.appendChild(bar);
+      }
+
+      rowsEl.appendChild(row);
+
+      // Sync hover
+      label.addEventListener('mouseenter', () => { row.style.background = 'rgba(124,106,239,0.06)'; label.style.background = 'var(--surface)'; });
+      label.addEventListener('mouseleave', () => { row.style.background = ''; label.style.background = ''; });
+      row.addEventListener('mouseenter', () => { label.style.background = 'var(--surface)'; });
+      row.addEventListener('mouseleave', () => { label.style.background = ''; });
+    });
+  });
+}
+
+// Zoom controls
+document.querySelectorAll('.controls button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.controls button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    DAY_WIDTH = parseFloat(btn.dataset.zoom) * 4;
+    render();
+
+    // Scroll to today
+    const wrapper = document.getElementById('ganttWrapper');
+    const todayX = dayOffset(TODAY) * DAY_WIDTH;
+    wrapper.scrollLeft = Math.max(0, todayX - 200);
+  });
+});
+
+// Initial render
+render();
+
+// Scroll to today on load
+setTimeout(() => {
+  const wrapper = document.getElementById('ganttWrapper');
+  const todayX = dayOffset(TODAY) * DAY_WIDTH;
+  wrapper.scrollLeft = Math.max(0, todayX - 200);
+}, 50);
+</script>
+</body>
+</html>
